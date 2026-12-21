@@ -69,7 +69,7 @@ a{color:var(--brand)}
 <body>
 <header>
   <h1>اختبار مدى نقاط الحضور</h1>
-  <p>اقف في أي مكان (جوه المدرسة، على البوابة، برة السور) واضغط الزرار: الأداة تقولك هل البصمة هتتقبل من المكان ده، من أنهي نقطة، وبعيد عنها قد إيه. الحساب نفس حساب السيستم بالظبط: نصف قطر النقطة + دقة الـ GPS بحد أقصى 30 متر.</p>
+  <p>اقف في أي مكان (جوه المدرسة، على البوابة، برة السور) واضغط الزرار: الأداة تقولك هل البصمة هتتقبل من المكان ده، من أنهي نقطة، وبعيد عنها قد إيه. الحساب: البصمة بتتقبل لو المسافة لمركز النقطة أقل من أو تساوي نصف القطر اللي انت محدده بالظبط.</p>
 </header>
 <main>
   <section class="card">
@@ -95,7 +95,7 @@ a{color:var(--brand)}
     <section class="card">
       <h2>الرسم: النقط ودوايرها ومكانك</h2>
       <svg id="map" viewBox="0 0 400 400" role="img" aria-label="رسم النقط ونطاقاتها"></svg>
-      <p class="muted" style="margin:8px 0 0">الدايرة المليانة = نصف القطر المتسجل. الخط المتقطع = أقصى مدى ممكن يتقبل فيه موبايل دقته ضعيفة (نصف القطر + 30 م). النقط الصغيرة = الأماكن اللي اختبرتها (أخضر اتقبل، أحمر اترفض). الشمال لفوق.</p>
+      <p class="muted" style="margin:8px 0 0">الدايرة = نصف القطر المتسجل، وده المدى بالظبط. النقط الصغيرة = الأماكن اللي اختبرتها (أخضر اتقبل، أحمر اترفض). الشمال لفوق.</p>
     </section>
     <section class="card">
       <h2>المسافة لكل نقطة</h2>
@@ -150,7 +150,7 @@ const DEFAULT_POINTS = [
   { name: 'بصمه ٢', lat: 30.0651920, lng: 31.4376400, radius: 15, active: true },
   { name: 'جاردن١', lat: 30.0651361, lng: 31.4374584, radius: 10, active: true },
 ];
-const MAX_TOL = 30;          // السيستم بيضيف دقة الـ GPS لحد 30 م بس (geo_nearest)
+const MAX_TOL = 0;           // قرار المالك 21-12: مدى النقطة = نصف القطر بالظبط، من غير أي سماحية GPS
 const MIN_RADIUS = 10;       // أقل نصف قطر بيقبله السيستم
 const KP = 'geoTool.points.v1', KL = 'geoTool.log.v1';
 const $ = id => document.getElementById(id);
@@ -192,25 +192,21 @@ function verdictHtml(p) {
   if (p.accepted) {
     cls = 'in'; h = 'المكان ده بيتقبل في البصمة';
     for (const x of p.rows.filter(x => x.accepts)) {
-      lines.push(`لاقط من نقطة «${esc(x.name)}»: بعيد عن مركزها <b>${fmt(x.d)} م</b>، والنقطة بتقبل لحد ${fmt(x.limit)} م (نصف القطر ${fmt(x.r)} + سماحية GPS ${fmt(p.tol)}). يعني المكان ده <b>جوه نطاقها بـ ${fmt(x.margin)} م</b>.`);
+      lines.push(`لاقط من نقطة «${esc(x.name)}»: بعيد عن مركزها <b>${fmt(x.d)} م</b>، والنقطة بتقبل لحد ${fmt(x.limit)} م (= نصف القطر). يعني المكان ده <b>جوه نطاقها بـ ${fmt(x.margin)} م</b>.`);
       lines.push(x.excl >= MIN_RADIUS
-        ? `لو المكان ده برة المدرسة: <b>قلّل نصف قطر «${esc(x.name)}» ${fmt(x.r - x.excl)} م</b> (من ${fmt(x.r)} لـ ${fmt(x.excl)} م أو أقل) عشان متقراش المكان ده من أي موبايل.`
+        ? `لو المكان ده برة المدرسة: <b>قلّل نصف قطر «${esc(x.name)}» ${fmt(x.r - x.excl)} م</b> (من ${fmt(x.r)} لـ ${fmt(x.excl)} م أو أقل) عشان متقراش المكان ده.`
         : `لو المكان ده برة المدرسة: تصغير نصف القطر لوحده مش كفاية (أقل حاجة ${MIN_RADIUS} م). انقل مركز نقطة «${esc(x.name)}» لجوه المدرسة أكتر.`);
     }
   } else {
     cls = 'out'; h = 'المكان ده مش بيتقبل في البصمة';
     const x = p.rows[0];
-    lines.push(`أقرب نقطة ليه «${esc(x.name)}»: بعيد عن مركزها <b>${fmt(x.d)} م</b>، والنقطة بتقبل لحد ${fmt(x.limit)} م (نصف القطر ${fmt(x.r)} + سماحية GPS ${fmt(p.tol)}). يعني المكان ده <b>برة نطاقها بـ ${fmt(-x.margin)} م</b>.`);
-    for (const y of p.rows.filter(y => y.worst))
-      lines.push(y.excl >= MIN_RADIUS
-        ? `تنبيه: موبايل دقته ضعيفة (±30 م) ممكن يتقبل من «${esc(y.name)}» من نفس المكان ده. لو المكان برة المدرسة، قلّل نصف قطرها ${fmt(y.r - y.excl)} م (من ${fmt(y.r)} لـ ${fmt(y.excl)} م).`
-        : `تنبيه: موبايل دقته ضعيفة (±30 م) ممكن يتقبل من «${esc(y.name)}» من نفس المكان ده، وتصغير نصف القطر لوحده مش كفاية. لو المكان برة المدرسة، انقل مركزها لجوه أكتر.`);
+    lines.push(`أقرب نقطة كانت ممكن تقبلك (أصغر فرق عن حدها) «${esc(x.name)}»: بعيد عن مركزها <b>${fmt(x.d)} م</b>، والنقطة بتقبل لحد ${fmt(x.limit)} م (= نصف القطر). يعني المكان ده <b>برة نطاقها بـ ${fmt(-x.margin)} م</b>.`);
   }
-  if (p.acc > MAX_TOL) lines.push(`دقة القراءة دي ضعيفة (±${fmt(p.acc)} م)، والسيستم بيحسب منها 30 م بس. استنى شوية في مكان مفتوح وجرّب تاني.`);
+  if (p.acc > 20) lines.push(`دقة القراءة دي ضعيفة (±${fmt(p.acc)} م)، يعني مكانك الحقيقي ممكن يكون بعيد عن المتسجل بالمسافة دي. استنى شوية في مكان مفتوح وجرّب تاني.`);
   return { cls, h, lines };
 }
 
-/* قد إيه نقلل نصف القطر عشان المكان ده ميتقراش من النقطة (على أسوأ دقة 30 م) */
+/* قد إيه نقلل نصف القطر عشان المكان ده ميتقراش من النقطة */
 const cut = x => !x.worst ? 'مش محتاج' : x.excl >= MIN_RADIUS
   ? `<b>قلّل ${fmt(x.r - x.excl)} م</b> (${fmt(x.r)} ← ${fmt(x.excl)})` : '<b>انقل المركز</b> (حتى 10 م بتقرا)';
 
@@ -235,7 +231,7 @@ function showResult(p) {
     <ul>${v.lines.map(l => `<li>${l}</li>`).join('')}</ul>`;
   $('perPoint').innerHTML = p.rows.length ? `<table class="stack"><thead><tr><th>النقطة</th><th>المسافة</th><th>بتقبل لحد</th><th>الهامش</th><th>عشان متقراش هنا</th></tr></thead><tbody>${
     p.rows.map(x => `<tr><td>${esc(x.name)} <span class="pill ${x.accepts ? 'in' : 'out'}">${x.accepts ? 'لاقطة' : 'مش لاقطة'}</span></td><td class="n">${fmt(x.d)} م</td><td class="n">${fmt(x.limit)} م</td><td class="n">${x.margin >= 0 ? 'جوه ' : 'برة '}${fmt(Math.abs(x.margin))} م</td><td>${cut(x)}</td></tr>`).join('')
-  }</tbody></table><p class="muted" style="margin:6px 0 0">«عشان متقراش هنا» محسوبة على أسوأ موبايل (دقة ±30 م)، فلو طبّقتها المكان ده مش هيتقبل من النقطة دي من أي جهاز.</p>` : 'مفيش نقاط نشطة.';
+  }</tbody></table><p class="muted" style="margin:6px 0 0">«عشان متقراش هنا» = تقلل نصف القطر قد إيه عشان المكان ده يبقى برة مدى النقطة.</p>` : 'مفيش نقاط نشطة.';
   const missing = points.filter(q => q.active && (q.lat === null || q.lng === null || !isFinite(q.lat) || !isFinite(q.lng))).map(q => q.name);
   if (missing.length) $('perPoint').insertAdjacentHTML('beforeend', `<div class="warnbox">النقط دي مش داخلة في الحساب لأن إحداثياتها ناقصة: ${missing.map(esc).join('، ')}. ضيفها من «نقاط الحضور المستخدمة في الاختبار».</div>`);
 }
@@ -273,7 +269,6 @@ function draw() {
   const step = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].find(v => v * s >= 60) || 5000;
   let h = '';
   P.forEach(p => { const [x, y] = xy(+p.lat, +p.lng);
-    h += `<circle cx="${X(x)}" cy="${Y(y)}" r="${(+p.radius + MAX_TOL) * s}" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="5 4"/>`;
     h += `<circle cx="${X(x)}" cy="${Y(y)}" r="${+p.radius * s}" fill="#0f5b47" fill-opacity=".18" stroke="#0f5b47" stroke-width="1.5"/>`;
     h += `<circle cx="${X(x)}" cy="${Y(y)}" r="3" fill="#0f5b47"/><text x="${X(x)}" y="${Y(y) - 7}" text-anchor="middle">${esc(p.name)}</text>`; });
   pts.slice().reverse().forEach((r, i, a) => { const [x, y] = xy(r.lat, r.lng), lastOne = i === a.length - 1;
