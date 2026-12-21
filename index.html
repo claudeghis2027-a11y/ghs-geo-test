@@ -39,6 +39,7 @@ label small{display:block;color:var(--mute);font-size:13px}
 .verdict.out{background:var(--badbg);border-color:var(--bad)}
 .verdict h3{margin:0 0 4px;font-size:clamp(22px,5vw,30px);line-height:1.2}
 .verdict.in h3{color:var(--ok)}.verdict.out h3{color:var(--bad)}
+.verdict .lead{font-size:clamp(18px,4.4vw,22px);font-weight:700;margin:6px 0 8px;line-height:1.5}
 .verdict ul{margin:8px 0 0;padding-inline-start:20px}
 .verdict li{margin:4px 0}
 .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
@@ -214,13 +215,20 @@ const cut = x => !x.worst ? 'مش محتاج' : x.excl >= MIN_RADIUS
   ? `<b>قلّل ${fmt(x.r - x.excl)} م</b> (${fmt(x.r)} ← ${fmt(x.excl)})` : '<b>انقل المركز</b> (حتى 10 م بتقرا)';
 
 function showResult(p) {
-  const v = verdictHtml(p), best = p.rows[0];
+  const v = verdictHtml(p);
+  // الأقرب بالمسافة: من النقط اللاقطة لو فيه، وإلا من كل النقط
+  const byD = a => a.slice().sort((x, y) => x.d - y.d)[0];
+  const catching = p.rows.filter(x => x.accepts);
+  const best = catching.length ? byD(catching) : byD(p.rows);
   const el = $('result');
   el.className = 'verdict ' + v.cls;
   el.innerHTML = `<h3>${v.h}</h3>
+    ${best ? `<p class="lead">${catching.length
+      ? `أقرب نقطة لاقطة منك: <b>«${esc(best.name)}»</b> على بعد <b>${fmt(best.d)} متر</b>${catching.length > 1 ? ` (و${catching.length - 1 === 1 ? 'نقطة تانية لاقطة منك برضه' : ` ${fmt(catching.length - 1)} نقط تانيين لاقطين منك برضه`}، تحت)` : ''}`
+      : `مفيش نقطة لاقطة منك. أقرب نقطة ليك: <b>«${esc(best.name)}»</b> على بعد <b>${fmt(best.d)} متر</b>`}</p>` : ''}
     <div class="muted" dir="ltr" style="text-align:right">${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} · ±${fmt(p.acc)} م · <a href="https://www.google.com/maps?q=${p.lat.toFixed(7)},${p.lng.toFixed(7)}" target="_blank" rel="noopener noreferrer">افتح على الخريطة</a></div>
     ${best ? `<div class="big">
-      <div><span>أقرب نقطة</span><b>${esc(best.name)}</b></div>
+      <div><span>${catching.length ? 'أقرب نقطة لاقطة' : 'أقرب نقطة'}</span><b>${esc(best.name)}</b></div>
       <div><span>المسافة لمركزها</span><b>${fmt(best.d)} م</b></div>
       <div><span>${best.margin >= 0 ? 'جوه النطاق بـ' : 'برة النطاق بـ'}</span><b>${fmt(Math.abs(best.margin))} م</b></div>
     </div>` : ''}
