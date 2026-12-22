@@ -59,6 +59,8 @@ td.n{direction:ltr;text-align:end;font-variant-numeric:tabular-nums}
 .pill.in{background:var(--okbg);color:var(--ok)}.pill.out{background:var(--badbg);color:var(--bad)}
 .scroll{overflow-x:auto}
 details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.bok{color:var(--ok);font-weight:700}.bbad{color:var(--bad);font-weight:700}
+#bndSvg{margin-top:10px}
 .ptab input{min-height:40px;padding:4px 6px;font-size:15px}
 .ptab td{padding:4px 3px}
 a{color:var(--brand)}
@@ -76,6 +78,7 @@ a{color:var(--brand)}
     <div class="btns">
       <button class="pri" id="btnHere" type="button">اختبر مكاني دلوقتي</button>
       <button id="btnWatch" type="button">متابعة وانا ماشي</button>
+      <button id="btnGoBnd" type="button">الحد المسموح به</button>
     </div>
     <div id="status"></div>
     <div id="gpsNote" class="warnbox" hidden></div>
@@ -95,13 +98,37 @@ a{color:var(--brand)}
     <section class="card">
       <h2>الرسم: النقط ودوايرها ومكانك</h2>
       <svg id="map" viewBox="0 0 400 400" role="img" aria-label="رسم النقط ونطاقاتها"></svg>
-      <p class="muted" style="margin:8px 0 0">الدايرة = نصف القطر المتسجل، وده المدى بالظبط. النقط الصغيرة = الأماكن اللي اختبرتها (أخضر اتقبل، أحمر اترفض). الشمال لفوق.</p>
+      <p class="muted" style="margin:8px 0 0">الدايرة = نصف القطر المتسجل، وده المدى بالظبط. الخط البرتقالي المتقطع = حد المدرسة لو مسجله. النقط الصغيرة = الأماكن اللي اختبرتها (أخضر اتقبل، أحمر اترفض). الشمال لفوق.</p>
     </section>
     <section class="card">
       <h2>المسافة لكل نقطة</h2>
       <div id="perPoint" class="muted">هتظهر هنا بعد أول اختبار.</div>
     </section>
   </div>
+
+  <section class="card" id="bndCard" tabindex="-1">
+    <h2>الحد المسموح به (سور المدرسة)</h2>
+    <p class="muted" style="margin-top:0">اضغط «ابدأ تسجيل الحد» وامشي لفة كاملة جنب سور المدرسة من جوه لحد ما ترجع لنفس المكان اللي بدأت منه، وبعدين اضغط «خلّصت اللفة». سيب الشاشة منورة والصفحة مفتوحة وانت ماشي. الأداة هترسم المسار وتقولك أنهي نقطة حضور دايرتها بتعدي السور، وقد إيه تصغّر نصف قطرها أو تنقلها.</p>
+    <div class="btns">
+      <button class="pri" id="btnBnd" type="button">ابدأ تسجيل الحد</button>
+      <button id="btnBndHere" type="button" hidden>ضيف مكاني دلوقتي (ركن)</button>
+    </div>
+    <label style="display:block;margin-top:10px;max-width:260px">أضعف دقة نقبلها وانت ماشي (م)<input id="bAcc" type="number" min="3" max="100" step="1" value="20" inputmode="numeric"></label>
+    <div id="bndStatus" aria-live="polite" style="margin-top:8px;font-weight:600"></div>
+    <div id="bndBody"></div>
+    <div class="btns" style="margin-top:10px">
+      <button id="btnBndSave" type="button">نزّل الحد كملف</button>
+      <button id="btnBndCopy" type="button">انسخ إحداثيات الحد</button>
+      <button id="btnBndClear" type="button">امسح الحد</button>
+    </div>
+    <details style="margin-top:10px">
+      <summary>استخدم حد متسجل قبل كده</summary>
+      <p class="muted" style="margin-top:0">اختار ملف الحد اللي نزّلته من الأداة، أو الصق الإحداثيات (سطر لكل نقطة: خط العرض، خط الطول) بالترتيب حوالين السور.</p>
+      <input id="bndFile" type="file" accept=".json,application/json,text/plain">
+      <textarea id="bndPaste" placeholder="30.0651234, 31.4371234" style="margin-top:8px"></textarea>
+      <div class="btns" style="margin-top:8px"><button id="btnBndPaste" type="button">استخدم الحد ده</button></div>
+    </details>
+  </section>
 
   <section class="card">
     <h2>سجل الأماكن اللي اختبرتها</h2>
@@ -202,6 +229,8 @@ function verdictHtml(p) {
     const x = p.rows[0];
     lines.push(`أقرب نقطة كانت ممكن تقبلك (أصغر فرق عن حدها) «${esc(x.name)}»: بعيد عن مركزها <b>${fmt(x.d)} م</b>، والنقطة بتقبل لحد ${fmt(x.limit)} م (= نصف القطر). يعني المكان ده <b>برة نطاقها بـ ${fmt(-x.margin)} م</b>.`);
   }
+  if (typeof bnd !== 'undefined' && bnd) { const g = geom(), [x, y] = g.pr.f(p.lat, p.lng), c = clearance(x, y, g.P);
+    lines.push(c >= 0 ? `المكان ده <b>جوه حد المدرسة</b> المتسجل، وبعيد عن السور ${fmt1(c)} م.` : `المكان ده <b>برة حد المدرسة</b> المتسجل بـ ${fmt1(-c)} م.`); }
   if (p.acc > 20) lines.push(`دقة القراءة دي ضعيفة (±${fmt(p.acc)} م)، يعني مكانك الحقيقي ممكن يكون بعيد عن المتسجل بالمسافة دي. استنى شوية في مكان مفتوح وجرّب تاني.`);
   return { cls, h, lines };
 }
@@ -258,16 +287,18 @@ function draw() {
   if (!P.length && !pts.length) { svg.innerHTML = '<text x="200" y="200" text-anchor="middle">مفيش نقاط</text>'; return; }
   // نقطة نصف قطرها كبير جدًا (زي نقطة تجريبية 5 كم) بتترسم بس مش بتصغّر الرسم كله
   const F = P.filter(p => +p.radius <= 1000).length ? P.filter(p => +p.radius <= 1000) : P;
-  const all = [...F.map(p => [+p.lat, +p.lng]), ...pts.map(r => [r.lat, r.lng])];
+  const B = typeof bnd !== 'undefined' && bnd ? bnd.pts : [];
+  const all = [...F.map(p => [+p.lat, +p.lng]), ...pts.map(r => [r.lat, r.lng]), ...B];
   const lat0 = all.reduce((s, a) => s + a[0], 0) / all.length, lng0 = all.reduce((s, a) => s + a[1], 0) / all.length;
   const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
   const xy = (la, lo) => [(lo - lng0) * kx, (la - lat0) * ky];
   let ext = 50;
   F.forEach(p => { const [x, y] = xy(+p.lat, +p.lng); ext = Math.max(ext, Math.abs(x) + +p.radius + MAX_TOL, Math.abs(y) + +p.radius + MAX_TOL); });
   pts.forEach(r => { const [x, y] = xy(r.lat, r.lng); ext = Math.max(ext, Math.abs(x) + 15, Math.abs(y) + 15); });
+  B.forEach(q => { const [x, y] = xy(q[0], q[1]); ext = Math.max(ext, Math.abs(x) + 5, Math.abs(y) + 5); });
   const s = 185 / ext, X = x => 200 + x * s, Y = y => 200 - y * s;
   const step = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].find(v => v * s >= 60) || 5000;
-  let h = '';
+  let h = B.length ? `<polygon points="${B.map(q => { const [x, y] = xy(q[0], q[1]); return X(x).toFixed(1) + ',' + Y(y).toFixed(1); }).join(' ')}" fill="none" stroke="#b45309" stroke-width="2.5" stroke-dasharray="6 3"/>` : '';
   P.forEach(p => { const [x, y] = xy(+p.lat, +p.lng);
     h += `<circle cx="${X(x)}" cy="${Y(y)}" r="${+p.radius * s}" fill="#0f5b47" fill-opacity=".18" stroke="#0f5b47" stroke-width="1.5"/>`;
     h += `<circle cx="${X(x)}" cy="${Y(y)}" r="3" fill="#0f5b47"/><text x="${X(x)}" y="${Y(y) - 7}" text-anchor="middle">${esc(p.name)}</text>`; });
@@ -276,6 +307,7 @@ function draw() {
   h += `<g><line x1="20" y1="380" x2="${20 + step * s}" y2="380" stroke="currentColor" stroke-width="2"/><text x="${20 + step * s / 2}" y="372" text-anchor="middle">${fmt(step)} م</text></g><text x="380" y="24" text-anchor="middle">ش ↑</text>`;
   svg.style.color = getComputedStyle(document.body).color;
   svg.innerHTML = h;
+  if (typeof renderBnd === 'function') renderBnd();
 }
 
 /* GPS */
@@ -371,6 +403,247 @@ $('btnPastePts').addEventListener('click', () => {
   if (!out.length) { $('status').textContent = 'مفيش ولا سطر صحيح. كل سطر: الاسم، خط العرض، خط الطول، نصف القطر'; return; }
   points = out; savePts(); drawPts(); draw(); $('status').textContent = `اتحفظت ${out.length} نقطة.`;
 });
+
+/* ===== الحد المسموح به (سور المدرسة) ===== */
+const KB = 'geoTool.boundary.v1', STEP_M = 3, SIMPLIFY_M = 1;
+let bnd = load(KB, null);
+if (!bnd || !Array.isArray(bnd.pts) || bnd.pts.length < 3) bnd = null;
+let rec = null, geomCache = null;
+const RAD = Math.PI / 180, KY = 6371000 * RAD;   // نفس نصف قطر الأرض بتاع السيستم
+const DIRS = ['الشمال', 'الشمال الشرقي', 'الشرق', 'الجنوب الشرقي', 'الجنوب', 'الجنوب الغربي', 'الغرب', 'الشمال الغربي'];
+const fmt1 = v => (Math.round(v * 10) / 10).toLocaleString('ar-EG');
+
+function projAt(lat0, lng0) {
+  const kx = KY * Math.cos(lat0 * RAD);
+  return { f: (la, lo) => [(lo - lng0) * kx, (la - lat0) * KY], inv: (x, y) => [lat0 + y / KY, lng0 + x / kx] };
+}
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  const t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
+  return Math.hypot(ax + t * dx - px, ay + t * dy - py);
+}
+function inPoly(x, y, P) {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [xi, yi] = P[i], [xj, yj] = P[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function edgeDist(x, y, P) {
+  let m = Infinity;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) m = Math.min(m, segDist(x, y, P[j][0], P[j][1], P[i][0], P[i][1]));
+  return m;
+}
+/* موجب = جوه الحد بالمسافة دي لأقرب سور، سالب = برة الحد */
+const clearance = (x, y, P) => (inPoly(x, y, P) ? 1 : -1) * edgeDist(x, y, P);
+
+function rdp(P, eps) {
+  if (P.length < 3) return P.slice();
+  const keep = new Array(P.length).fill(false); keep[0] = keep[P.length - 1] = true;
+  const stack = [[0, P.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop(); let idx = -1, dm = eps;
+    for (let i = a + 1; i < b; i++) { const d = segDist(P[i][0], P[i][1], P[a][0], P[a][1], P[b][0], P[b][1]); if (d > dm) { dm = d; idx = i; } }
+    if (idx > 0) { keep[idx] = true; stack.push([a, idx], [idx, b]); }
+  }
+  return P.filter((_, i) => keep[i]);
+}
+
+function geom() {
+  if (!bnd) return null;
+  if (geomCache && geomCache.src === bnd) return geomCache;
+  const la0 = bnd.pts.reduce((s, p) => s + p[0], 0) / bnd.pts.length, lo0 = bnd.pts.reduce((s, p) => s + p[1], 0) / bnd.pts.length;
+  const pr = projAt(la0, lo0), P = bnd.pts.map(p => pr.f(p[0], p[1]));
+  let area = 0, per = 0;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) { area += P[j][0] * P[i][1] - P[i][0] * P[j][1]; per += Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]); }
+  // شبكة جوه الحد: لكل خانة بعدها عن أقرب سور، عشان نلاقي أقرب مكان جديد للنقطة
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const step = Math.max(0.5, Math.sqrt((x1 - x0) * (y1 - y0) / 60000));
+  const cells = []; let maxC = 0;
+  for (let x = x0 + step / 2; x < x1; x += step) for (let y = y0 + step / 2; y < y1; y += step) {
+    if (!inPoly(x, y, P)) continue;
+    const c = edgeDist(x, y, P); cells.push([x, y, c]); if (c > maxC) maxC = c;
+  }
+  geomCache = { src: bnd, pr, P, area: Math.abs(area) / 2, per, cells, maxC, step };
+  return geomCache;
+}
+
+function analyse() {
+  const g = geom(); if (!g) return null;
+  return usable().map(p => {
+    const [x, y] = g.pr.f(+p.lat, +p.lng), r = +p.radius, cl = clearance(x, y, g.P), over = r - cl;
+    const res = { name: p.name, r, cl, over, ok: over <= 0, inside: cl > 0, shrinkTo: null, move: null };
+    if (res.ok) return res;
+    if (cl >= MIN_RADIUS) res.shrinkTo = Math.floor(cl);
+    let best = null, bd = Infinity;
+    for (const c of g.cells) if (c[2] >= r + g.step / 2) { const d = Math.hypot(c[0] - x, c[1] - y); if (d < bd) { bd = d; best = c; } }
+    if (best) {
+      const [la, lo] = g.pr.inv(best[0], best[1]);
+      const ang = (Math.atan2(best[0] - x, best[1] - y) / RAD + 360) % 360;
+      res.move = { d: bd, lat: la, lng: lo, dir: DIRS[Math.round(ang / 45) % 8] };
+    }
+    return res;
+  });
+}
+
+function fixText(a) {
+  if (a.ok) return `<span class="bok">مش محتاج</span>`;
+  const opts = [];
+  if (a.shrinkTo !== null) opts.push(`<b>صغّر نصف القطر ${fmt(a.r - a.shrinkTo)} م</b> (من ${fmt(a.r)} لـ ${fmt(a.shrinkTo)} م أو أقل)`);
+  if (a.move) opts.push(`<b>انقل المركز ${fmt(Math.ceil(a.move.d))} م ناحية ${a.move.dir}</b> وسيب نصف القطر ${fmt(a.r)} م. الإحداثيات الجديدة: <span dir="ltr">${a.move.lat.toFixed(7)}, ${a.move.lng.toFixed(7)}</span> · <a href="https://www.google.com/maps?q=${a.move.lat.toFixed(7)},${a.move.lng.toFixed(7)}" target="_blank" rel="noopener noreferrer">خريطة</a>`);
+  if (!opts.length) {
+    const g = geom();
+    return `مفيش مكان جوه الحد يشيل نصف قطر ${fmt(a.r)} م من غير ما يعدي السور. أكبر نصف قطر ينفع في أوسع حتة في المدرسة حوالي <b>${fmt(Math.floor(g.maxC))} م</b>.`;
+  }
+  return opts.length === 2 ? `حل من الاتنين:<br>١) ${opts[0]}<br>٢) ${opts[1]}` : opts[0];
+}
+
+function bndSvg(A) {
+  const g = geom(), live = rec ? rec.pts : null;
+  const src = live && live.length ? live.map(p => [p[0], p[1]]) : bnd ? bnd.pts : null;
+  if (!src || !src.length) return '';
+  const la0 = src.reduce((s, p) => s + p[0], 0) / src.length, lo0 = src.reduce((s, p) => s + p[1], 0) / src.length;
+  const pr = projAt(la0, lo0), XY = src.map(p => pr.f(p[0], p[1]));
+  const P = live && live.length ? [] : usable().filter(p => +p.radius <= 1000);
+  let ext = 20;
+  XY.forEach(([x, y]) => { ext = Math.max(ext, Math.abs(x) + 8, Math.abs(y) + 8); });
+  P.forEach(p => { const [x, y] = pr.f(+p.lat, +p.lng); ext = Math.max(ext, Math.abs(x) + +p.radius, Math.abs(y) + +p.radius); });
+  const s = 185 / ext, X = x => (200 + x * s).toFixed(1), Y = y => (200 - y * s).toFixed(1);
+  const step = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(v => v * s >= 60) || 2000;
+  const path = XY.map(([x, y]) => `${X(x)},${Y(y)}`).join(' ');
+  let h = live && live.length
+    ? `<polyline points="${path}" fill="none" stroke="#0f5b47" stroke-width="3" stroke-linejoin="round"/>`
+    : `<polygon points="${path}" fill="#0f5b47" fill-opacity=".10" stroke="#0f5b47" stroke-width="3" stroke-linejoin="round"/>`;
+  const byName = new Map((A || []).map(a => [a.name, a]));
+  P.forEach(p => {
+    const [x, y] = pr.f(+p.lat, +p.lng), a = byName.get(p.name), bad = a && !a.ok, col = bad ? '#dc2626' : '#16a34a';
+    h += `<circle cx="${X(x)}" cy="${Y(y)}" r="${(+p.radius * s).toFixed(1)}" fill="${col}" fill-opacity=".12" stroke="${col}" stroke-width="${bad ? 2 : 1.2}"/><circle cx="${X(x)}" cy="${Y(y)}" r="2.5" fill="${col}"/>`;
+    if (bad && a.move) {
+      const [mx, my] = pr.f(a.move.lat, a.move.lng);
+      h += `<line x1="${X(x)}" y1="${Y(y)}" x2="${X(mx)}" y2="${Y(my)}" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr)"/><circle cx="${X(mx)}" cy="${Y(my)}" r="${(a.r * s).toFixed(1)}" fill="none" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+    }
+    h += `<text x="${X(x)}" y="${(+Y(y) - 6).toFixed(1)}" text-anchor="middle">${esc(p.name)}</text>`;
+  });
+  if (live && live.length) { const [x, y] = XY[XY.length - 1]; h += `<circle cx="${X(x)}" cy="${Y(y)}" r="7" fill="#2563eb" stroke="#fff" stroke-width="2.5"/>`; const [sx, sy] = XY[0]; h += `<circle cx="${X(sx)}" cy="${Y(sy)}" r="5" fill="#fff" stroke="#0f5b47" stroke-width="2"/><text x="${X(sx)}" y="${(+Y(sy) + 18).toFixed(1)}" text-anchor="middle">البداية</text>`; }
+  h += `<g><line x1="20" y1="380" x2="${(20 + step * s).toFixed(1)}" y2="380" stroke="currentColor" stroke-width="2"/><text x="${(20 + step * s / 2).toFixed(1)}" y="372" text-anchor="middle">${fmt(step)} م</text></g><text x="380" y="24" text-anchor="middle">ش ↑</text>`;
+  return `<svg id="bndSvg" viewBox="0 0 400 400" role="img" aria-label="كروكي حد المدرسة والنقط" style="color:${getComputedStyle(document.body).color}"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#2563eb"/></marker></defs>${h}</svg>`;
+}
+
+function renderBnd() {
+  const body = $('bndBody');
+  $('btnBndSave').disabled = $('btnBndCopy').disabled = $('btnBndClear').disabled = !bnd || !!rec;
+  if (rec) {
+    const walked = rec.pts.reduce((s, p, i, a) => i ? s + haversine(a[i - 1][0], a[i - 1][1], p[0], p[1]) : 0, 0);
+    const first = rec.pts[0], cur = rec.cur && rec.cur.coords;
+    const back = first && cur ? haversine(first[0], first[1], cur.latitude, cur.longitude) : null;
+    $('bndStatus').innerHTML = `بنسجل… ${fmt(rec.pts.length)} نقطة، مشيت ${fmt(walked)} م${cur ? ` · الدقة دلوقتي ±${fmt(cur.accuracy)} م` : ' · مستنيين الـ GPS'}${rec.skipped ? ` · اتجاهلت ${fmt(rec.skipped)} قراءة دقتها ضعيفة` : ''}${back !== null && walked > 40 ? ` · بينك وبين نقطة البداية ${fmt(back)} م` : ''}`;
+    body.innerHTML = bndSvg(null);
+    return;
+  }
+  if (!bnd) { $('bndStatus').textContent = ''; body.innerHTML = '<p class="muted">مفيش حد متسجل لسه.</p>'; return; }
+  const g = geom(), A = analyse(), bad = A.filter(a => !a.ok);
+  const gap = bnd.gap ?? 0;
+  $('bndStatus').innerHTML = `الحد متسجل${bnd.at ? ` (${new Date(bnd.at).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })})` : ''}: ${fmt(bnd.pts.length)} نقطة، المحيط ${fmt(g.per)} م، المساحة ${fmt(g.area)} م².`;
+  body.innerHTML = `${gap > 15 ? `<div class="warnbox">أول نقطة وآخر نقطة في اللفة بينهم ${fmt(gap)} م، يعني اللفة غالبًا متقفلتش. الأداة قفلتها بخط مستقيم، فلو الجزء ده من السور مش مستقيم سجّل الحد تاني.</div>` : ''}
+    <div class="verdict ${bad.length ? 'out' : 'in'}" style="margin-top:10px"><h3>${A.length ? (bad.length ? `${fmt(bad.length)} من ${fmt(A.length)} نقطة دايرتها بتعدي السور` : `كل النقط (${fmt(A.length)}) جوه الحد`) : 'مفيش نقاط حضور نشطة'}</h3>
+    <p class="muted" style="margin:0">الحساب: دايرة النقطة (نصف القطر بالظبط) لازم تبقى كلها جوه الحد. التصغير لأقل من ${MIN_RADIUS} م مش متاح في السيستم.</p></div>
+    ${bndSvg(A)}
+    <p class="muted" style="margin:6px 0 0">الخط الأخضر = السور اللي مشيته. أحمر = نقطة دايرتها بتعدي السور، أخضر = جوه. الدايرة المتقطعة الزرقا = المكان المقترح لو نقلت النقطة.</p>
+    ${A.length ? `<div class="scroll"><table class="stack" style="margin-top:8px"><thead><tr><th>النقطة</th><th>نصف القطر</th><th>المركز لحد السور</th><th>بتعدي السور بـ</th><th>الحل</th></tr></thead><tbody>${
+      A.slice().sort((a, b) => b.over - a.over).map(a => `<tr><td data-l="النقطة">${esc(a.name)} <span class="pill ${a.ok ? 'in' : 'out'}">${a.ok ? 'جوه' : 'بتعدي'}</span></td><td class="n" data-l="نصف القطر">${fmt(a.r)} م</td><td class="n" data-l="لحد السور">${a.inside ? fmt1(a.cl) + ' م' : `المركز برة السور بـ ${fmt1(-a.cl)} م`}</td><td class="n" data-l="بتعدي بـ">${a.ok ? '—' : fmt1(a.over) + ' م'}</td><td data-l="الحل">${fixText(a)}</td></tr>`).join('')
+    }</tbody></table></div>` : ''}`;
+}
+
+/* التسجيل */
+async function wake(on) {
+  try {
+    if (on && 'wakeLock' in navigator) rec.lock = await navigator.wakeLock.request('screen');
+    else if (!on && rec && rec.lock) { await rec.lock.release(); rec.lock = null; }
+  } catch (e) {}
+}
+function addFix(pos, force) {
+  const { latitude: la, longitude: lo, accuracy: a } = pos.coords;
+  const lp = rec.pts[rec.pts.length - 1];
+  if (!force && lp && haversine(lp[0], lp[1], la, lo) < STEP_M) return;
+  rec.pts.push([la, lo, Math.round(a)]);
+}
+function startRec() {
+  if (!geoOK) { $('bndStatus').textContent = 'تحديد المكان مش متاح هنا. افتح الأداة من الموبايل من اللينك نفسه.'; return; }
+  rec = { pts: [], skipped: 0, cur: null, maxAcc: Math.max(3, +$('bAcc').value || 20) };
+  $('btnBnd').textContent = 'خلّصت اللفة'; $('btnBnd').classList.add('on'); $('btnBndHere').hidden = false;
+  wake(true);
+  rec.watch = navigator.geolocation.watchPosition(pos => {
+    if (!rec) return;
+    rec.cur = pos;
+    if (pos.coords.accuracy > rec.maxAcc) rec.skipped++; else addFix(pos, false);
+    renderBnd();
+  }, err => { $('bndStatus').textContent = `الـ GPS وقف: ${err.message}. شغّله واسمح للمتصفح بالموقع.`; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  renderBnd();
+}
+function stopRec() {
+  navigator.geolocation.clearWatch(rec.watch); wake(false);
+  const pts = rec.pts; rec = null;
+  $('btnBnd').textContent = 'ابدأ تسجيل الحد'; $('btnBnd').classList.remove('on'); $('btnBndHere').hidden = true;
+  if (pts.length < 3) { renderBnd(); $('bndStatus').textContent = 'النقط المتسجلة قليلة (أقل من ٣)، فالحد متحفظش. امشي اللفة كاملة وجرّب تاني.'; return; }
+  setBoundary(pts.map(p => [p[0], p[1]]), { raw: pts.length, gap: haversine(pts[0][0], pts[0][1], pts[pts.length - 1][0], pts[pts.length - 1][1]) });
+  $('bndCard').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+}
+function setBoundary(latlng, extra) {
+  const la0 = latlng.reduce((s, p) => s + p[0], 0) / latlng.length, lo0 = latlng.reduce((s, p) => s + p[1], 0) / latlng.length;
+  const pr = projAt(la0, lo0);
+  let P = rdp(latlng.map(p => pr.f(p[0], p[1])), SIMPLIFY_M);
+  if (P.length < 3) P = latlng.map(p => pr.f(p[0], p[1]));
+  bnd = { pts: P.map(([x, y]) => pr.inv(x, y).map(v => +v.toFixed(7))), at: Date.now(), ...extra };
+  save(KB, bnd); geomCache = null; renderBnd(); draw();
+}
+$('btnBnd').addEventListener('click', () => rec ? stopRec() : startRec());
+$('btnBndHere').addEventListener('click', () => { if (rec && rec.cur) { addFix(rec.cur, true); renderBnd(); } });
+$('btnGoBnd').addEventListener('click', () => { $('bndCard').scrollIntoView?.({ behavior: 'smooth', block: 'start' }); $('bndCard').focus({ preventScroll: true }); });
+document.addEventListener('visibilitychange', () => { if (rec && document.visibilityState === 'visible') wake(true); });
+
+/* تصدير واستيراد */
+function bndExport() {
+  const g = geom();
+  return { type: 'ghs-school-boundary', version: 1, recorded_at: new Date(bnd.at || Date.now()).toISOString(), point_count: bnd.pts.length,
+    perimeter_m: Math.round(g.per), area_m2: Math.round(g.area), closing_gap_m: bnd.gap != null ? Math.round(bnd.gap) : null,
+    points: bnd.pts.map(([lat, lng]) => ({ lat, lng })) };
+}
+$('btnBndSave').addEventListener('click', () => {
+  if (!bnd) return;
+  const blob = new Blob([JSON.stringify(bndExport(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `school-boundary-${new Date(bnd.at || Date.now()).toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  $('bndStatus').textContent = 'الملف اتنزل. ابعته أو احتفظ بيه، والسيستم هيستخدمه بعدين.';
+});
+$('btnBndCopy').addEventListener('click', async () => {
+  if (!bnd) return;
+  try { await navigator.clipboard.writeText(bnd.pts.map(p => `${p[0]}, ${p[1]}`).join('\n')); $('bndStatus').textContent = 'إحداثيات الحد اتنسخت (سطر لكل نقطة).'; }
+  catch (e) { $('bndStatus').textContent = 'النسخ مش متاح هنا. استخدم «نزّل الحد كملف».'; }
+});
+$('btnBndClear').addEventListener('click', () => { if (!bnd) return; bnd = null; geomCache = null; try { localStorage.removeItem(KB); } catch (e) {} renderBnd(); draw(); $('bndStatus').textContent = 'الحد اتمسح.'; });
+function importText(t) {
+  let pts = [], meta = {};
+  try {
+    const j = JSON.parse(t);
+    const arr = Array.isArray(j) ? j : j.points || (j.geometry && j.geometry.coordinates && j.geometry.coordinates[0].map(c => ({ lat: c[1], lng: c[0] })));
+    pts = (arr || []).map(p => Array.isArray(p) ? [+p[0], +p[1]] : [+p.lat, +p.lng]);
+    if (j.recorded_at) meta.at = Date.parse(j.recorded_at) || Date.now();
+    if (j.closing_gap_m != null) meta.gap = +j.closing_gap_m;
+  } catch (e) {
+    for (const line of t.split(/\r?\n/)) { const c = parseCoords(line); if (c) pts.push(c); }
+  }
+  pts = pts.filter(p => isFinite(p[0]) && isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180);
+  if (pts.length > 3 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop();
+  if (pts.length < 3) { $('bndStatus').textContent = 'محتاج ٣ نقط على الأقل. كل سطر: خط العرض، خط الطول.'; return; }
+  setBoundary(pts, meta);
+  if (meta.at) { bnd.at = meta.at; save(KB, bnd); renderBnd(); }
+  $('bndStatus').insertAdjacentText('beforeend', ' (اتحمّل من بره)');
+}
+$('btnBndPaste').addEventListener('click', () => importText($('bndPaste').value));
+$('bndFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) importText(await f.text()); e.target.value = ''; });
 
 drawPts(); drawLog(); draw();
 if (points.some(q => q.active && (q.lat === null || q.lng === null))) $('ptsBox').open = true;
